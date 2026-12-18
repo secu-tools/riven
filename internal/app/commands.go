@@ -16,6 +16,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/secu-tools/riven/internal/ciphers"
 	"github.com/secu-tools/riven/internal/core"
@@ -24,6 +26,7 @@ import (
 	"github.com/secu-tools/riven/internal/memory"
 	"github.com/secu-tools/riven/internal/parallel"
 	"github.com/secu-tools/riven/internal/pieceio"
+	"github.com/secu-tools/riven/internal/safefile"
 )
 
 // msgWriter returns where human-readable messages go. Under -y standard output is
@@ -170,6 +173,8 @@ func readSplitInput(opts *cliOptions) (splitInput, error) {
 		}
 		var buf []byte
 		err = during("reading the input", nil, func() (err error) {
+			// The input is named by the user, and may be a pipe such as
+			// <(tar -cz dir), so it is read as it is, to its end.
 			buf, err = os.ReadFile(path)
 			return err
 		})
@@ -262,9 +267,11 @@ func confirmReplacePieces(opts *cliOptions, plan *splitPlan, formats []pieceio.F
 	return nil
 }
 
-// fileExists reports whether anything is at path.
+// fileExists reports whether anything is at path. A symbolic link counts even
+// when it points nowhere: writing to it would create its target, so it is as
+// much in the way as a file.
 func fileExists(path string) bool {
-	_, err := os.Stat(path)
+	_, err := os.Lstat(path)
 	return err == nil
 }
 
@@ -1005,6 +1012,11 @@ func writeRecovered(opts *cliOptions, recovered []byte, name string) error {
 	}
 
 	if outPath == "-" {
+		// Only an explicit -o - prints whatever was rebuilt; the -y default checks
+		// first, as the bytes may come from a stranger's pieces.
+		if opts.outDir != "-" && streamIsTerminal(os.Stdout) && !safeForTerminal(recovered) {
+			return errBinaryToTerminal
+		}
 		err := during("writing the result", os.Stdout, func() error {
 			_, err := os.Stdout.Write(recovered)
 			return err
@@ -1021,12 +1033,50 @@ func writeRecovered(opts *cliOptions, recovered []byte, name string) error {
 	}
 	// The recovered data is the secret itself, so it gets the same treatment as a
 	// private key: private even when it replaces an existing, readable file.
-	err := during("writing the result", nil, func() error { return pieceio.Write(outPath, recovered) })
+	// A name such as /dev/tty is a terminal too, which only the opened file can
+	// tell; only -o - prints whatever was rebuilt.
+	check := func(f *os.File) error {
+		if streamIsTerminal(f) && !safeForTerminal(recovered) {
+			return errBinaryToTerminal
+		}
+		return nil
+	}
+	err := during("writing the result", nil, func() error { return safefile.WriteChecked(outPath, recovered, check) })
 	if err != nil {
 		return err
 	}
 	writeLabeled(msgWriter(opts), "Done:", toneGood, fmt.Sprintf("%d bytes written to %s", len(recovered), outPath))
 	return nil
+}
+
+// errBinaryToTerminal refuses to print recovered data a terminal would act on.
+var errBinaryToTerminal = errors.New("refusing to print the recovered data to the terminal: it is binary " +
+	"or holds control characters, which can make a terminal change its settings, rewrite the screen " +
+	"or answer back as if typed. Write it to a file with -o FILE or pipe it on; -o - prints it anyway")
+
+// safeForTerminal reports whether data is text a terminal only displays: valid
+// UTF-8 with no control character but a tab or a line break. Anyone can make a
+// keyless set, so the recovered data is not trusted to be text, and an escape
+// sequence in it would be read by the terminal rather than shown.
+//
+// It reads data once and copies none of it, since the recovered data can be as
+// large as the input was.
+func safeForTerminal(data []byte) bool {
+	for i := 0; i < len(data); {
+		if c := data[i]; c < utf8.RuneSelf {
+			if (c < 0x20 && c != '\n' && c != '\r' && c != '\t') || c == 0x7f {
+				return false
+			}
+			i++
+			continue
+		}
+		r, size := utf8.DecodeRune(data[i:])
+		if (r == utf8.RuneError && size == 1) || unicode.IsControl(r) {
+			return false
+		}
+		i += size
+	}
+	return true
 }
 
 // refuseKeyOverwrite stops a keygen from replacing an existing key file.

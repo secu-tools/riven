@@ -6,13 +6,12 @@ package pieceio
 import (
 	"bytes"
 	"crypto/rand"
-	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/secu-tools/riven/internal/format"
+	"github.com/secu-tools/riven/internal/safefile"
 )
 
 // randomPiece returns bytes shaped like a real piece: uniformly random and at
@@ -212,7 +211,7 @@ func TestLoadAndWrite(t *testing.T) {
 			t.Fatal(err)
 		}
 		path := Path(dir, "piece.1", f)
-		if err := Write(path, data); err != nil {
+		if err := safefile.Write(path, data); err != nil {
 			t.Fatal(err)
 		}
 		got, det, err := Load(path)
@@ -243,26 +242,6 @@ func TestEncodeDoesNotAliasInput(t *testing.T) {
 	data[0] ^= 0xFF
 	if !bytes.Equal(piece, original) {
 		t.Fatal("Encode returned a slice aliasing its input")
-	}
-}
-
-func TestWritePermissions(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		// Windows does not implement POSIX mode bits; access is governed by
-		// inherited ACLs, so the reported permissions are not meaningful.
-		t.Skip("mode bits are not enforced on windows")
-	}
-	dir := t.TempDir()
-	path := filepath.Join(dir, "p")
-	if err := Write(path, []byte("x")); err != nil {
-		t.Fatal(err)
-	}
-	fi, err := os.Stat(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if fi.Mode().Perm()&0o077 != 0 {
-		t.Fatalf("piece should not be group or world readable: %v", fi.Mode().Perm())
 	}
 }
 

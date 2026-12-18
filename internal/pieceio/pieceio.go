@@ -18,12 +18,12 @@ import (
 	"errors"
 	"fmt"
 	"hash/crc32"
-	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/secu-tools/riven/internal/format"
 	"github.com/secu-tools/riven/internal/qrcode"
+	"github.com/secu-tools/riven/internal/safefile"
 )
 
 // Format identifies a transport encoding.
@@ -243,30 +243,6 @@ func Path(dir, base string, f Format) string {
 	}
 }
 
-// Write stores data at path with owner-only permissions. It is how every file
-// that must stay private is written: pieces, private keys and recovered data.
-//
-// os.WriteFile applies its mode only when it creates the file, so writing over
-// an existing readable file would silently keep that file's mode. The mode is set
-// explicitly instead. Windows has no POSIX modes and governs access by inherited
-// ACLs, so the Chmod is best effort there, as it is for a device such as
-// /dev/null that the user does not own.
-func Write(path string, data []byte) error {
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
-	if err != nil {
-		return fmt.Errorf("writing %q: %w", path, err)
-	}
-	_ = f.Chmod(0o600)
-	_, err = f.Write(data)
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	if err != nil {
-		return fmt.Errorf("writing %q: %w", path, err)
-	}
-	return nil
-}
-
 // QRFits reports whether a piece of the given size can be encoded as a QR code.
 func QRFits(pieceLen int) bool { return qrcode.Fits(pieceLen) }
 
@@ -316,14 +292,14 @@ type Detected struct {
 //
 // This is a backstop against a file that claims an absurd size, not a limit on
 // how large a piece may be: the whole file is read before anything is decoded,
-// so without it os.ReadFile would try to allocate whatever was named. It sits
+// so without it the read would try to allocate whatever was named. It sits
 // above the largest form of the largest piece: a piece holds at most about 256
 // GiB, and base32 text of it is about twice that.
 const MaxStoredLen = 1 << 40
 
 // Load reads a file and returns the piece bytes plus what was detected.
 func Load(path string) ([]byte, Detected, error) {
-	raw, err := readStored(path)
+	raw, err := safefile.ReadRegular(path, MaxStoredLen)
 	if err != nil {
 		return nil, Detected{}, err
 	}
@@ -341,7 +317,7 @@ func Load(path string) ([]byte, Detected, error) {
 // A sheet whose piece fits a code and that has none to read is an error: the
 // code is half of what was written.
 func LoadAll(path string) ([][]byte, error) {
-	raw, err := readStored(path)
+	raw, err := safefile.ReadRegular(path, MaxStoredLen)
 	if err != nil {
 		return nil, err
 	}
@@ -365,23 +341,6 @@ func LoadAll(path string) ([][]byte, error) {
 		return nil, fmt.Errorf("%q: its QR code does not read: %w", path, err)
 	}
 	return append(copies, code), nil
-}
-
-// readStored reads a file that should hold a piece, refusing anything that is
-// not a regular file or is larger than one can be.
-func readStored(path string) ([]byte, error) {
-	st, err := os.Stat(path)
-	if err != nil {
-		return nil, err
-	}
-	if !st.Mode().IsRegular() {
-		return nil, fmt.Errorf("%q: not a regular file", path)
-	}
-	if st.Size() > MaxStoredLen {
-		return nil, fmt.Errorf("%q: %d bytes is larger than a piece can be (limit %d)",
-			path, st.Size(), MaxStoredLen)
-	}
-	return os.ReadFile(path)
 }
 
 // Decode turns stored bytes back into a piece, detecting the format.

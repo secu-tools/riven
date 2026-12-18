@@ -315,6 +315,15 @@ Only you can read the recovered file, even when it replaces a file others could
 read. On Windows it takes the folder's permissions instead. If recovery fails,
 nothing is written and an existing file is left as it was.
 
+In a folder other people can write to, riven will not write any file (piece,
+key or result) over something another user left at the name: their file, pipe
+or symbolic link, or a file with other names (hard links). It says why and
+changes nothing; remove it or choose another name. For the same reason a run
+under `sudo` will not replace your own files.
+
+Binary output is not printed to a terminal, as it could hold escape sequences
+the terminal acts on. Use `-o FILE`, a pipe, or `-o -` to print it anyway.
+
 When it goes to standard output, the bytes are written exactly as they were, with
 nothing added and no trailing newline, and every message goes to standard error
 instead. That is what makes the result usable by the next program:

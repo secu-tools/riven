@@ -55,7 +55,7 @@ var internalPrefix = regexp.MustCompile(`(^|: )(` + strings.Join(internalPackage
 // left out.
 var internalPackages = []string{
 	"cascade", "ciphers", "compact", "core", "disperse", "format", "gf16", "kdf", "kem",
-	"memory", "parallel", "password", "pieceio", "qrcode", "split", "wire",
+	"memory", "parallel", "password", "pieceio", "qrcode", "safefile", "split", "wire",
 }
 
 // humanize is the error's message as a user should read it.
