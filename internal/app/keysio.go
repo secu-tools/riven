@@ -7,13 +7,12 @@ import (
 	"bytes"
 	"encoding/base64"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 
 	"github.com/secu-tools/riven/internal/kem"
 	"github.com/secu-tools/riven/internal/memory"
-	"github.com/secu-tools/riven/internal/pieceio"
+	"github.com/secu-tools/riven/internal/safefile"
 )
 
 // Key files name their scheme in the first line. Key lengths happen to be
@@ -22,11 +21,13 @@ import (
 func pubKeyLabel(s kem.Scheme) string  { return "riven-" + s.Name() + "-public" }
 func privKeyLabel(s kem.Scheme) string { return "riven-" + s.Name() + "-private" }
 
-// writePublicKey writes a shareable recipient public key file.
+// writePublicKey writes a shareable recipient public key file. It is written
+// the way the private key is, so a link or a file another user left at the name
+// is refused rather than written through.
 func writePublicKey(path string, pub *kem.PublicKey) error {
 	body := pubKeyLabel(pub.Scheme()) + "\n" +
 		base64.StdEncoding.EncodeToString(pub.Bytes()) + "\n"
-	return os.WriteFile(path, []byte(body), 0o644)
+	return safefile.WriteMode(path, []byte(body), 0o644)
 }
 
 // writePrivateKey writes a secret recipient private key file with restrictive
@@ -40,7 +41,7 @@ func writePrivateKey(path string, priv *kem.PrivateKey) error {
 		base64.StdEncoding.EncodeToString(raw) + "\n" +
 		"# keep this file secret; anyone with it can decrypt pieces sent to you\n"
 	memory.Zero(raw)
-	return pieceio.Write(path, []byte(body))
+	return safefile.Write(path, []byte(body))
 }
 
 // writeKeyPair writes a new key pair to pubPath and privPath, refusing to
@@ -79,12 +80,16 @@ func (k keyKind) describe() string {
 	return "public key"
 }
 
+// maxKeyFileLen bounds a key file: the largest key, an ML-KEM-1024 public key,
+// is about 2 KiB of base64, and the rest is a label and comments.
+const maxKeyFileLen = 64 << 10
+
 // decodeKeyBody reads a key file, returning its bytes and the scheme named by
 // its label. A private key file holds the key itself, in base64, so the file
 // is read as bytes and never copied into a string, and is wiped once decoded;
 // the caller wipes what is returned.
 func decodeKeyBody(path string, kind keyKind) ([]byte, kem.Scheme, error) {
-	raw, err := os.ReadFile(path)
+	raw, err := safefile.ReadLimited(path, maxKeyFileLen)
 	if err != nil {
 		return nil, 0, err
 	}

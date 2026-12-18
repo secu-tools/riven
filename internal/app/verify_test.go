@@ -14,6 +14,7 @@ import (
 	"github.com/secu-tools/riven/internal/core"
 	"github.com/secu-tools/riven/internal/kem"
 	"github.com/secu-tools/riven/internal/pieceio"
+	"github.com/secu-tools/riven/internal/safefile"
 )
 
 // writeSet splits input and writes the pieces in the given format, returning the
@@ -28,7 +29,7 @@ func writeSet(t *testing.T, dir string, opts core.SplitOptions, input []byte, f 
 			t.Fatal(err)
 		}
 		path := pieceio.Path(dir, "s."+string(rune('0'+i+1)), f)
-		if err := pieceio.Write(path, data); err != nil {
+		if err := safefile.Write(path, data); err != nil {
 			t.Fatal(err)
 		}
 		paths = append(paths, path)
@@ -158,7 +159,7 @@ func TestVerifyReadsEveryTransport(t *testing.T) {
 					t.Fatal(err)
 				}
 				path := pieceio.Path(dir, "s."+string(rune('1'+i)), f)
-				if err := pieceio.Write(path, data); err != nil {
+				if err := safefile.Write(path, data); err != nil {
 					t.Fatal(err)
 				}
 				paths = append(paths, path)

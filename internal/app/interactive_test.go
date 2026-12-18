@@ -16,6 +16,7 @@ import (
 	"github.com/secu-tools/riven/internal/kdf"
 	"github.com/secu-tools/riven/internal/kem"
 	"github.com/secu-tools/riven/internal/pieceio"
+	"github.com/secu-tools/riven/internal/safefile"
 )
 
 // The paths below run only when a terminal is attached, which no test has, so
@@ -40,7 +41,7 @@ func writePieces(t *testing.T, dir string, pieces [][]byte) []string {
 	paths := make([]string, len(pieces))
 	for i, p := range pieces {
 		paths[i] = filepath.Join(dir, fmt.Sprintf("piece.%d", i+1))
-		if err := pieceio.Write(paths[i], p); err != nil {
+		if err := safefile.Write(paths[i], p); err != nil {
 			t.Fatal(err)
 		}
 	}

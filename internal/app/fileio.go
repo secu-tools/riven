@@ -10,6 +10,7 @@ import (
 
 	"github.com/secu-tools/riven/internal/memory"
 	"github.com/secu-tools/riven/internal/pieceio"
+	"github.com/secu-tools/riven/internal/safefile"
 )
 
 // Piece files are written and read up to fileWorkers at a time, as long as the
@@ -127,7 +128,7 @@ func (w *pieceWriter) write(serial int, piece []byte) error {
 				return fmt.Errorf("%s export: %w", f, err)
 			}
 		}
-		err := pieceio.Write(path, data)
+		err := safefile.Write(path, data)
 		if f != pieceio.Binary {
 			memory.Zero(data)
 		}
