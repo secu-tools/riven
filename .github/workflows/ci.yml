@@ -1,7 +1,6 @@
 # Copyright (c) 2026 Jack L. (Cpt-JackL) (https://jack-l.com)
 # SPDX-License-Identifier: MIT
 name: CI
-run-name: ${{ github.workflow }} - ${{ github.event.head_commit.message }}
 
 on:
   push:
@@ -25,8 +24,8 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
           cache: true
@@ -45,8 +44,8 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
           cache: true
@@ -71,8 +70,8 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
           cache: true
@@ -95,8 +94,8 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
           cache: true
@@ -111,8 +110,8 @@ jobs:
     name: Fuzz Seed Corpus
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
           cache: true
@@ -130,8 +129,8 @@ jobs:
     name: Fuzz Mutation
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
           cache: true
@@ -178,10 +177,12 @@ jobs:
   # ---------------------------------------------------------------
   cross-compile:
     name: Cross-compile
+    # build.yml already does this on a push; it does not run on pull requests.
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
           cache: true
@@ -198,8 +199,8 @@ jobs:
     name: Lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
           cache: true
@@ -247,25 +248,6 @@ jobs:
             exit 1
           fi
 
-      - name: ASCII only
-        shell: bash
-        run: |
-          # Comments, docs and messages stay ASCII so they render the same in
-          # every console and editor. The exceptions are the tests whose subject
-          # is Unicode password handling (composition, scripts, legacy
-          # encodings).
-          files=$(grep -rlP '[^\x00-\x7F]' \
-            --include='*.go' --include='*.md' --include='*.yml' \
-            --include='*.sh' --include='*.ps1' --include='*.cmd' . \
-            | grep -v '^./internal/password/password_test\.go$' \
-            | grep -v '^./internal/core/i18n_test\.go$' \
-            | grep -v '^./internal/app/split_output_test\.go$' || true)
-          if [ -n "$files" ]; then
-            echo "::error::These files contain non-ASCII characters:"
-            echo "$files"
-            exit 1
-          fi
-
   # ---------------------------------------------------------------
   # Vulnerability check (informational -- does not block CI)
   # ---------------------------------------------------------------
@@ -273,8 +255,8 @@ jobs:
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
           cache: true

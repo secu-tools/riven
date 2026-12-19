@@ -1,7 +1,6 @@
 # Copyright (c) 2026 Jack L. (Cpt-JackL) (https://jack-l.com)
 # SPDX-License-Identifier: MIT
 name: Build
-run-name: ${{ github.workflow }} - ${{ github.event.head_commit.message }}
 
 on:
   push:
@@ -16,6 +15,10 @@ env:
   KEEP_ARTIFACTS: "false"
 
 jobs:
+  # ---------------------------------------------------------------
+  # Direct cross-compile matrix: a fast per-target compile check,
+  # independent of the build scripts exercised in the jobs below.
+  # ---------------------------------------------------------------
   build:
     name: Build (${{ matrix.goos }}/${{ matrix.goarch }})
     runs-on: ubuntu-latest
@@ -35,8 +38,8 @@ jobs:
           - goos: darwin
             goarch: arm64
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
           cache: true
@@ -62,7 +65,7 @@ jobs:
           EXT=""
           if [ "${{ matrix.goos }}" = "windows" ]; then EXT=".exe"; fi
           OUTPUT="build/riven_${{ steps.version.outputs.full }}-${{ matrix.goos }}-${{ matrix.goarch }}${EXT}"
-          go build \
+          go build -buildvcs=false \
             -ldflags "-s -w -X ${MODULE}.version=${{ steps.version.outputs.version }} -X ${MODULE}.commit=${{ steps.version.outputs.commit }} -X ${MODULE}.buildNumber=${{ steps.version.outputs.build }}" \
             -trimpath \
             -o "$OUTPUT" \
@@ -70,7 +73,7 @@ jobs:
 
       - name: Upload artifact
         if: env.KEEP_ARTIFACTS == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: riven-${{ matrix.goos }}-${{ matrix.goarch }}
           path: build/riven_*
@@ -86,8 +89,8 @@ jobs:
     name: Build Scripts (Linux)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
           cache: true
@@ -145,7 +148,7 @@ jobs:
 
       - name: Upload build artifacts
         if: env.KEEP_ARTIFACTS == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: build-scripts-linux
           path: build/
@@ -157,8 +160,8 @@ jobs:
     name: Build Scripts (Windows)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
           cache: true
@@ -198,10 +201,11 @@ jobs:
 
       - name: Upload build artifacts
         if: env.KEEP_ARTIFACTS == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: build-scripts-windows
           path: build/
+
   # ---------------------------------------------------------------
   # Build script verification -- macOS.
   # ---------------------------------------------------------------
@@ -209,8 +213,8 @@ jobs:
     name: Build Scripts (macOS)
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
           cache: true
@@ -246,8 +250,7 @@ jobs:
 
       - name: Upload build artifacts
         if: env.KEEP_ARTIFACTS == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: build-scripts-macos
           path: build/
-

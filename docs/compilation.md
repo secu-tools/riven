@@ -34,9 +34,10 @@ All three scripts accept the same flags. Run the one for your OS:
 | `-windows` / `-linux` / `-darwin` | Select platform(s); combine freely |
 | `-amd64` / `-arm64` | Select architecture(s); combine freely |
 | `-all` | Build every platform/arch combination |
+| `-native` | Build this host's platform/arch only |
 | `-deb` / `-rpm` | Package linux builds as .deb/.rpm (combine with `-linux`) |
 | `-test` | Run unit tests + fuzz seed corpus |
-| `-testall` | Run every suite: unit, fuzz, integration, e2e, smoke, build scripts |
+| `-testall` | Run every suite: unit, fuzz, integration, smoke, e2e, build scripts |
 | `-integration` | Run integration tests (tag: `integration`) |
 | `-teste2e` | Run end-to-end tests (tag: `e2e`) |
 | `-testsmoke` | Run smoke tests (tag: `smoke`) |
@@ -47,8 +48,10 @@ All three scripts accept the same flags. Run the one for your OS:
 Example: `./build.sh -linux -arm64 -deb` builds linux/arm64 and packages it as `.deb`.
 
 > [!NOTE]
-> With no flags, all three scripts build windows/amd64 + linux/amd64. Darwin is
-> always opt-in (`-darwin` or `-all`). All builds use `CGO_ENABLED=0` (pure Go).
+> With no flags, all three scripts build windows/amd64 + linux/amd64. A platform
+> flag alone builds both architectures, and an architecture flag alone builds all
+> three platforms, darwin included. All builds use
+> `CGO_ENABLED=0` (pure Go).
 
 ## Cross-compilation
 
@@ -82,10 +85,9 @@ release and beta ships all four (amd64 and arm64, deb and rpm).
 ## Versioning
 
 - `version/version_base.txt` holds the base semantic version (e.g. `1.0.0`).
-- `version/build_number.txt` holds the number the next build takes. A build uses
-  it and writes the one after, and a release does the same -- so the number a
-  release ships is the one that was in the file when it started, and no two
-  releases can carry the same version.
+- `version/build_number.txt` holds the number the next build or release takes.
+  With 1006 in the file, the build is `1.0.0.1006` and the file becomes 1007.
+  Test and clean actions take no number.
 - The version, short git commit, and build number are injected via `-ldflags -X`
   into `internal/app`. Override the base with `VERSION=1.2.3 ./build.sh`, or pin
   the build number with `BUILD_NUMBER=42 ./build.sh`.
